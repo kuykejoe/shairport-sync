@@ -433,12 +433,21 @@ void *rtp_control_receiver(void *arg) {
               const uint32_t max_frames = ((3 * BUFFER_FRAMES * 352) / 4) - 11025;
 
               if (la > max_frames) {
-                warn("An out-of-range latency request of %" PRIu32
-                     " frames was ignored. Must be %" PRIu32
-                     " frames or less (44,100 frames per second). "
-                     "Latency remains at %" PRIu32 " frames.",
-                     la, max_frames, conn->latency);
-              } else {
+                // Some senders ask for more latency than the buffer can hold. Ignoring
+                // the request would leave the latency at zero at the start of a session,
+                // so every frame would arrive just as it was due and the audio would be
+                // badly broken up. Use the largest latency the buffer allows instead.
+                // The sync packet arrives about once a second, so only warn the first time.
+                if (conn->latency == 0)
+                  warn("An out-of-range latency request of %" PRIu32
+                       " frames was reduced to the maximum of %" PRIu32
+                       " frames (44,100 frames per second). "
+                       "Audio will play, but ahead of other players synchronised to this source.",
+                       la, max_frames);
+                la = max_frames;
+              }
+
+              {
 
                 // here we have the latency but it does not yet account for the
                 // audio_backend_latency_offset
