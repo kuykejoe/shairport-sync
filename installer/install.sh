@@ -347,7 +347,11 @@ After=sound.target pipewire.service pipewire-pulse.service pulseaudio.service
 Wants=sound.target
 
 [Service]
-ExecStart=${SPS_BIN} --log-to-syslog
+# A remote-desktop session (e.g. Chrome Remote Desktop) can put these into the
+# systemd user environment, pointing every service started afterwards at its
+# own private sound server. Drop them so audio goes to the real one.
+UnsetEnvironment=PIPEWIRE_REMOTE PIPEWIRE_RUNTIME_DIR PULSE_SERVER PULSE_RUNTIME_PATH PULSE_SINK
+ExecStart=${SPS_BIN}
 Restart=on-failure
 RestartSec=5
 
